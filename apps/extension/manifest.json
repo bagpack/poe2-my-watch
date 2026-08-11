@@ -5,7 +5,9 @@
   "default_locale": "en",
   "description": "__MSG_appDescriptionManifest__",
   "permissions": [
-    "tabs"
+    "tabs",
+    "webNavigation",
+    "webRequest"
   ],
   "host_permissions": [
     "https://*.pathofexile.com/*",
@@ -37,16 +39,6 @@
         "https://*.pathofexile.com/trade2*"
       ],
       "js": [
-        "src/capture/page-fetch-hook.js"
-      ],
-      "run_at": "document_start",
-      "world": "MAIN"
-    },
-    {
-      "matches": [
-        "https://*.pathofexile.com/trade2*"
-      ],
-      "js": [
         "src/capture/save-button-state.js",
         "src/capture/content-script.js"
       ],
@@ -57,7 +49,6 @@
     {
       "resources": [
         "src/capture/extractor.js",
-        "src/capture/capture-response-request.js",
         "src/capture/title-observer.js",
         "src/shared/trade-page-title.js",
         "src/shared/watch-key.js",

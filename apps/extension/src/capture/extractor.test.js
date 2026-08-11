@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createWatchName,
+  extractVisibleListings,
   extractSearchCondition,
   extractListingsFromTradeFetchResponse,
   extractListingsFromTradeFetchResponses,
@@ -82,6 +83,28 @@ test("extractListingsFromTradeFetchResponse reads listing prices and item names"
       position: 1
     }
   ]);
+});
+
+test("extractVisibleListings reads the first item name for the watch name", () => {
+  const listings = extractVisibleListings(fakeListingRoot([
+    fakeListingRow({
+      id: "item-a",
+      itemName: "Rapture Knell Advanced Shrine Sceptre",
+      price: "~price 12 exalted"
+    }),
+    fakeListingRow({
+      id: "item-b",
+      itemName: "Another Sceptre",
+      price: "~price 15 exalted"
+    })
+  ]));
+
+  assert.equal(listings[0].itemName, "Rapture Knell Advanced Shrine Sceptre");
+  assert.equal(createWatchName({
+    pageUrl: "https://www.pathofexile.com/trade2/search/poe2/Standard/abc",
+    listings,
+    fallbackTitle: "Path of Exile 2 Trade Search"
+  }), "Rapture Knell Advanced Shrine Sceptre");
 });
 
 test("extractListingsFromTradeFetchResponses merges chunks and reindexes unique listings", () => {
@@ -206,6 +229,30 @@ function fakeRoot(nodes) {
         return nodes;
       }
       return [];
+    }
+  };
+}
+
+function fakeListingRoot(rows) {
+  return {
+    querySelectorAll(selector) {
+      return selector === "[data-id].row" ? rows : [];
+    }
+  };
+}
+
+function fakeListingRow({ id, itemName, price }) {
+  const itemNameNode = { textContent: itemName };
+  return {
+    textContent: `${itemName} ${price} Online`,
+    getAttribute(name) {
+      if (name === "data-id") return id;
+      if (name === "data-price") return price;
+      return null;
+    },
+    querySelector(selector) {
+      if (selector === ".item-name") return itemNameNode;
+      return null;
     }
   };
 }

@@ -4,8 +4,16 @@ import {
   extractTradeLeague,
   extractTradeSearchQueryId,
   isPoe2TradeFetchUrl,
+  isPoe2TradePageUrl,
   isPoe2TradeSearchUrl
 } from "./trade-url.js";
+
+test("shared trade URL helpers recognize official POE2 trade pages", () => {
+  assert.equal(isPoe2TradePageUrl("https://www.pathofexile.com/trade2"), true);
+  assert.equal(isPoe2TradePageUrl("https://www.pathofexile.com/trade2/search/poe2/Standard/abc"), true);
+  assert.equal(isPoe2TradePageUrl("https://www.pathofexile.com/trade20"), false);
+  assert.equal(isPoe2TradePageUrl("https://pathofexile.com.evil.example/trade2"), false);
+});
 
 test("shared trade URL helpers recognize official POE2 search URLs", () => {
   const url = "https://www.pathofexile.com/trade2/search/poe2/Standard/abc123";

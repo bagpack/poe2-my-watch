@@ -143,6 +143,31 @@ test("handleExtensionMessage reads a trade page title directive through injected
   });
 });
 
+test("handleExtensionMessage reads trade page events for the requesting tab", async () => {
+  const result = await handleExtensionMessage({
+    type: "readTradePageEvents",
+    payload: {
+      sourceUrl: "https://www.pathofexile.com/trade2/search/poe2/Standard/abc"
+    }
+  }, {
+    async readTradePageEvents(sourceUrl) {
+      assert.match(sourceUrl, /Standard\/abc$/);
+      return {
+        navigationVersion: 2,
+        completedFetches: [{ url: "fetch-url", navigationVersion: 2 }]
+      };
+    }
+  });
+
+  assert.deepEqual(result, {
+    ok: true,
+    data: {
+      navigationVersion: 2,
+      completedFetches: [{ url: "fetch-url", navigationVersion: 2 }]
+    }
+  });
+});
+
 test("handleExtensionMessage updates global watch name settings and notifies trade tabs", async () => {
   const calls = [];
   const result = await handleExtensionMessage({

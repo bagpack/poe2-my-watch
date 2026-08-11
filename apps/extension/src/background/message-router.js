@@ -28,6 +28,14 @@ export async function handleExtensionMessage(message, services) {
     return { ok: true, data: directive };
   }
 
+  if (message.type === "readTradePageEvents") {
+    const readTradePageEvents = services?.readTradePageEvents;
+    const data = typeof readTradePageEvents === "function"
+      ? await readTradePageEvents(message.payload?.sourceUrl)
+      : { navigationVersion: 0, completedFetches: [] };
+    return { ok: true, data };
+  }
+
   if (message.type === "updateAppSettings") {
     const result = await store.updateAppSettings(message.payload);
     await notifyTradePageTitleChanged(services);

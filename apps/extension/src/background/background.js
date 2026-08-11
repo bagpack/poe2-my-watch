@@ -1,13 +1,34 @@
 import "./indexed-db-store.js";
 import { handleExtensionMessage } from "./message-router.js";
 import { fetchPoe2ScoutConversionSnapshot } from "./poe2scout-rate-provider.js";
+import { createTradePageEventRouter } from "./trade-page-events.js";
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+const tradePageEventRouter = createTradePageEventRouter({
+  sendMessage: (tabId, message) => chrome.tabs.sendMessage(tabId, message)
+});
+
+chrome.webNavigation.onCommitted.addListener((details) => {
+  tradePageEventRouter.handleCommitted(details);
+});
+chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
+  tradePageEventRouter.handleHistoryStateUpdated(details);
+});
+chrome.webRequest.onCompleted.addListener((details) => {
+  tradePageEventRouter.handleFetchCompleted(details);
+}, {
+  urls: [
+    "https://pathofexile.com/api/trade2/fetch/*",
+    "https://*.pathofexile.com/api/trade2/fetch/*"
+  ]
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleExtensionMessage(message, {
     store: globalThis.Poe2WatchStore,
     conversionSnapshotProvider: fetchPoe2ScoutConversionSnapshot,
     openPopup: () => chrome.action.openPopup(),
-    notifyTradePageTitleChanged
+    notifyTradePageTitleChanged,
+    readTradePageEvents: (sourceUrl) => tradePageEventRouter.readState(sender.tab?.id, sourceUrl)
   })
     .then(sendResponse)
     .catch((error) => {

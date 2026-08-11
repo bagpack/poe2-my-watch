@@ -1,23 +1,12 @@
 (() => {
-  const HOOK_SOURCE = "poe2-my-watch-fetch-hook";
-  const CONTENT_SOURCE = "poe2-my-watch-content";
-  const REQUEST_TRADE_FETCH_RESPONSES = "requestTradeFetchResponses";
-  const TRADE_FETCH_RESPONSE = "tradeFetchResponse";
-  const TRADE_FETCH_RESPONSES_READY = "tradeFetchResponsesReady";
   const TRADE_LOCATION_CHANGED = "tradeLocationChanged";
-  const MAX_CACHED_TRADE_FETCH_RESPONSES = 24;
-  const tradeFetchResponses = [];
-  const tradeFetchResponseKeys = new Set();
+  const TRADE_FETCH_COMPLETED = "tradeFetchCompleted";
+  const MAX_COMPLETED_TRADE_FETCHES = 24;
+  const completedTradeFetches = [];
+  const completedTradeFetchKeys = new Set();
   const extractorPromise = import(chrome.runtime.getURL("src/capture/extractor.js"));
   const tradeUrlPromise = import(chrome.runtime.getURL("src/shared/trade-url.js"));
   const titleObserverPromise = import(chrome.runtime.getURL("src/capture/title-observer.js"));
-  const captureResponseCoordinatorPromise = import(chrome.runtime.getURL("src/capture/capture-response-request.js"))
-    .then(({ createCaptureResponseRequestCoordinator }) => createCaptureResponseRequestCoordinator({
-      postMessage: (message, origin) => window.postMessage(message, origin),
-      origin: window.location.origin,
-      source: CONTENT_SOURCE,
-      type: REQUEST_TRADE_FETCH_RESPONSES
-    }));
   const tradePageTitlePromise = import(chrome.runtime.getURL("src/shared/trade-page-title.js"));
   const { describeSaveError, fallbackContentText } = globalThis.Poe2WatchSaveButtonState;
   let tradePageTitleController = null;
@@ -29,9 +18,12 @@
   let stopTradePageTitleObserver = null;
   let tradePageTitleSetupVersion = 0;
   let tradeUrlHelpers = null;
+  let lastHandledTradeLocation = window.location.href;
 
-  window.addEventListener("message", handleHookMessage);
   chrome.runtime.onMessage.addListener(handleRuntimeMessage);
+  window.addEventListener("popstate", () => {
+    handleTradeLocationChanged({ url: window.location.href, changed: true });
+  });
   tradeUrlPromise.then((helpers) => {
     tradeUrlHelpers = helpers;
     if (helpers.isPoe2TradeSearchUrl(window.location.href)) {
@@ -55,7 +47,6 @@
         logTradePageTitleError(error);
       });
     }
-    requestCapturedTradeFetchResponses().catch(() => {});
   }
 
   function deactivateTradeSearchPage() {
@@ -63,6 +54,8 @@
     stopTradePageTitleObserver?.();
     stopTradePageTitleObserver = null;
     tradePageTitleSetupPromise = null;
+    completedTradeFetches.length = 0;
+    completedTradeFetchKeys.clear();
     button?.remove();
     button = null;
     resetTradePageTitle();
@@ -82,64 +75,46 @@
     return tradeUrlHelpers.extractTradeFetchQueryId(fetchUrl, pageUrl) === queryId;
   }
 
-  async function readListingsFromCapturedTradeFetch(sourceUrl) {
+  async function readVisibleListings() {
     const extractor = await extractorPromise;
-    await requestCapturedTradeFetchResponses();
-    const visibleListingIds = extractor.extractVisibleListingIds(document);
-    const responses = tradeFetchResponses
-      .filter((payload) => matchesPageQuery(payload.url, sourceUrl))
-      .map((payload) => payload.response);
-    const listings = extractor.selectVisibleTradeListings({
-      listings: extractor.extractListingsFromTradeFetchResponses(responses),
-      visibleListingIds
-    });
-    console.info("PoE2 My Watch: captured trade fetch responses.", {
-      chunks: responses.length,
-      listings: listings.length,
-      visibleListingIds: visibleListingIds.length
+    const listings = extractor.extractVisibleListings(document);
+    console.info("PoE2 My Watch: extracted visible trade listings from the page.", {
+      listings: listings.length
     });
     return listings;
   }
 
-  function requestCapturedTradeFetchResponses() {
-    return captureResponseCoordinatorPromise.then((coordinator) => coordinator.request());
-  }
-
-  function handleHookMessage(event) {
-    if (event.source !== window || event.data?.source !== HOOK_SOURCE) return;
-    if (event.data?.type === TRADE_LOCATION_CHANGED) {
-      handleTradeLocationChanged(event.data.payload);
-      return;
-    }
-    if (event.data?.type === TRADE_FETCH_RESPONSES_READY) {
-      captureResponseCoordinatorPromise
-        .then((coordinator) => coordinator.resolve(event.data.payload?.requestId))
-        .catch(() => {});
-      return;
-    }
-    if (event.data?.type !== TRADE_FETCH_RESPONSE) return;
-    rememberTradeFetchResponse(event.data.payload);
+  function handleTradeFetchCompleted(payload) {
+    rememberTradeFetchCompletion(payload);
     if (
       isPoe2TradeSearchUrl(window.location.href)
-      && matchesPageQuery(event.data.payload?.url, window.location.href)
+      && matchesPageQuery(payload?.url, window.location.href)
     ) {
       syncTradePageTitle().catch(logTradePageTitleError);
     }
   }
 
-  function rememberTradeFetchResponse(payload) {
-    if (!payload?.url || !isTradeFetchUrl(payload.url) || !payload.response) return;
-    const key = `${payload.capturedAt ?? ""}:${payload.url}`;
-    if (tradeFetchResponseKeys.has(key)) return;
-    tradeFetchResponseKeys.add(key);
-    tradeFetchResponses.push(payload);
-    while (tradeFetchResponses.length > MAX_CACHED_TRADE_FETCH_RESPONSES) {
-      const removed = tradeFetchResponses.shift();
-      tradeFetchResponseKeys.delete(`${removed.capturedAt ?? ""}:${removed.url}`);
+  function rememberTradeFetchCompletion(payload) {
+    if (!payload?.url || !isTradeFetchUrl(payload.url)) return;
+    const key = `${payload.completedAt ?? ""}:${payload.url}`;
+    if (completedTradeFetchKeys.has(key)) return;
+    completedTradeFetchKeys.add(key);
+    completedTradeFetches.push(payload);
+    while (completedTradeFetches.length > MAX_COMPLETED_TRADE_FETCHES) {
+      const removed = completedTradeFetches.shift();
+      completedTradeFetchKeys.delete(`${removed.completedAt ?? ""}:${removed.url}`);
     }
   }
 
   function handleRuntimeMessage(message) {
+    if (message?.type === TRADE_LOCATION_CHANGED) {
+      handleTradeLocationChanged(message.payload);
+      return;
+    }
+    if (message?.type === TRADE_FETCH_COMPLETED) {
+      handleTradeFetchCompleted(message.payload);
+      return;
+    }
     if (message?.type !== "tradePageTitleSettingsChanged") return;
     if (!isPoe2TradeSearchUrl(window.location.href)) return;
     syncTradePageTitle().catch(logTradePageTitleError);
@@ -167,7 +142,25 @@
       return;
     }
     stopTradePageTitleObserver = stopObserver;
+    await refreshTradePageEvents(window.location.href);
+    if (setupVersion !== tradePageTitleSetupVersion) {
+      return;
+    }
     await syncTradePageTitle();
+  }
+
+  async function refreshTradePageEvents(sourceUrl) {
+    const response = await sendRuntimeMessage({
+      type: "readTradePageEvents",
+      payload: { sourceUrl }
+    });
+    if (!response?.ok) throw new Error(response?.error ?? "read_trade_page_events_failed");
+    currentTradeNavigationVersion = Number.isInteger(response.data?.navigationVersion)
+      ? response.data.navigationVersion
+      : 0;
+    for (const payload of response.data?.completedFetches ?? []) {
+      rememberTradeFetchCompletion(payload);
+    }
   }
 
   async function syncTradePageTitle() {
@@ -188,6 +181,10 @@
   }
 
   function handleTradeLocationChanged(payload) {
+    const locationUrl = window.location.href;
+    if (payload?.url && payload.url !== locationUrl) return;
+    if (payload?.changed !== false && locationUrl === lastHandledTradeLocation) return;
+    lastHandledTradeLocation = locationUrl;
     const navigationVersion = payload?.navigationVersion;
     const nextNavigationVersion = Number.isInteger(navigationVersion)
       ? navigationVersion
@@ -204,8 +201,9 @@
       return;
     }
     activateTradeSearchPage();
+    completedTradeFetches.length = 0;
+    completedTradeFetchKeys.clear();
     resetTradePageTitle();
-    requestCapturedTradeFetchResponses().catch(() => {});
     syncTradePageTitle().catch(logTradePageTitleError);
   }
 
@@ -217,7 +215,7 @@
   function confirmedActiveQueryId(sourceUrl) {
     return readConfirmedTradeSearchQueryId?.({
       sourceUrl,
-      responses: tradeFetchResponses,
+      responses: completedTradeFetches,
       navigationVersion: currentTradeNavigationVersion
     }) ?? null;
   }
@@ -233,13 +231,13 @@
   async function saveSnapshot() {
     const extractor = await extractorPromise;
     const sourceUrl = window.location.href;
-    let capturedListings = [];
+    let visibleListings = [];
     try {
-      capturedListings = await readListingsFromCapturedTradeFetch(sourceUrl);
+      visibleListings = await readVisibleListings();
     } catch (error) {
-      console.warn("PoE2 My Watch: captured trade fetch extraction failed; saving the watch without a snapshot.", error);
+      console.warn("PoE2 My Watch: visible listing extraction failed; saving the watch without a snapshot.", error);
     }
-    const snapshotListings = hasPricedListings(capturedListings) ? capturedListings : [];
+    const snapshotListings = hasPricedListings(visibleListings) ? visibleListings : [];
     const pageTitle = officialPageTitle();
 
     const response = await sendRuntimeMessage({
@@ -247,7 +245,7 @@
       payload: {
         name: extractor.createWatchName({
           pageUrl: sourceUrl,
-          listings: capturedListings,
+          listings: visibleListings,
           fallbackTitle: pageTitle
         }),
         sourceUrl,

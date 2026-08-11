@@ -10,13 +10,12 @@ test("Chrome entry points follow responsibility-based directories", async () => 
   const dashboard = await read("dashboard.html");
 
   assert.equal(manifest.background.service_worker, "src/background/background.js");
+  assert.deepEqual(manifest.permissions, ["tabs", "webNavigation", "webRequest"]);
   assert.deepEqual(manifest.content_scripts.map(({ js }) => js), [
-    ["src/capture/page-fetch-hook.js"],
     ["src/capture/save-button-state.js", "src/capture/content-script.js"]
   ]);
   assert.deepEqual(manifest.web_accessible_resources[0].resources, [
     "src/capture/extractor.js",
-    "src/capture/capture-response-request.js",
     "src/capture/title-observer.js",
     "src/shared/trade-page-title.js",
     "src/shared/watch-key.js",
@@ -40,6 +39,7 @@ test("capture scripts are injected across the trade2 SPA route", async () => {
 test("responsibility directories contain their public modules", async () => {
   const paths = [
     "src/background/background.js",
+    "src/background/trade-page-events.js",
     "src/capture/content-script.js",
     "src/popup/popup.js",
     "src/dashboard/dashboard.js",
@@ -54,21 +54,20 @@ test("content script loads the extractor from the capture boundary", async () =>
   const contentScript = await read("src/capture/content-script.js");
   assert.match(contentScript, /chrome\.runtime\.getURL\("src\/capture\/extractor\.js"\)/);
   assert.match(contentScript, /chrome\.runtime\.getURL\("src\/shared\/trade-page-title\.js"\)/);
-  assert.match(contentScript, /chrome\.runtime\.getURL\("src\/capture\/capture-response-request\.js"\)/);
   assert.match(contentScript, /chrome\.runtime\.getURL\("src\/shared\/trade-url\.js"\)/);
   assert.match(contentScript, /chrome\.runtime\.getURL\("src\/capture\/title-observer\.js"\)/);
 });
 
-test("capture response collection waits for the hook completion message", async () => {
-  const [contentScript, hook] = await Promise.all([
+test("trade page events are read from the background without a page hook", async () => {
+  const [contentScript, background] = await Promise.all([
     read("src/capture/content-script.js"),
-    read("src/capture/page-fetch-hook.js")
+    read("src/background/background.js")
   ]);
 
-  assert.match(contentScript, /await requestCapturedTradeFetchResponses\(\)/);
-  assert.match(contentScript, /tradeFetchResponsesReady/);
-  assert.doesNotMatch(contentScript, /setTimeout\(\(resolve\) => resolve\(\), 50\)/);
-  assert.match(hook, /postResponsesReady\(requestId\)/);
+  assert.match(contentScript, /type: "readTradePageEvents"/);
+  assert.match(contentScript, /tradeFetchCompleted/);
+  assert.match(background, /chrome\.webNavigation\.onHistoryStateUpdated\.addListener/);
+  assert.match(background, /chrome\.webRequest\.onCompleted\.addListener/);
 });
 
 test("external display values are escaped before popup and dashboard HTML insertion", async () => {
@@ -81,12 +80,15 @@ test("external display values are escaped before popup and dashboard HTML insert
   assert.match(dashboard, /\$\{escapeHtml\(formatRawPrice\(listing\)\)\}/);
 });
 
-test("content script keeps unverified DOM listings out of snapshots", async () => {
-  const contentScript = await read("src/capture/content-script.js");
+test("content script extracts displayed DOM listings for snapshots", async () => {
+  const [contentScript, extractor] = await Promise.all([
+    read("src/capture/content-script.js"),
+    read("src/capture/extractor.js")
+  ]);
 
-  assert.match(contentScript, /extractor\.selectVisibleTradeListings\(/);
-  assert.match(contentScript, /const snapshotListings = hasPricedListings\(capturedListings\) \? capturedListings : \[\]/);
-  assert.doesNotMatch(contentScript, /extractVisibleListings\(document\)/);
+  assert.match(contentScript, /extractor\.extractVisibleListings\(document\)/);
+  assert.match(contentScript, /const snapshotListings = hasPricedListings\(visibleListings\) \? visibleListings : \[\]/);
+  assert.match(extractor, /itemName: extractItemName\(row\)/);
 });
 
 test("content script activates and deactivates around SPA trade navigation", async () => {
@@ -98,7 +100,7 @@ test("content script activates and deactivates around SPA trade navigation", asy
   );
   assert.match(contentScript, /activateTradeSearchPage\(\)/);
   assert.match(contentScript, /deactivateTradeSearchPage\(\)/);
-  assert.match(contentScript, /handleTradeLocationChanged\(event\.data\.payload\)/);
+  assert.match(contentScript, /handleTradeLocationChanged\(message\.payload\)/);
 });
 
 test("content script does not request captured responses for unchanged location state", async () => {
@@ -122,19 +124,18 @@ test("global watch name setting is visibly on before stored settings load", asyn
 });
 
 test("trade page title sync reacts to SPA navigation and validates the active query", async () => {
-  const [hook, contentScript] = await Promise.all([
-    read("src/capture/page-fetch-hook.js"),
+  const [background, contentScript] = await Promise.all([
+    read("src/background/background.js"),
     read("src/capture/content-script.js")
   ]);
 
-  assert.match(hook, /tradeLocationChanged/);
-  assert.match(hook, /history\.pushState/);
-  assert.match(hook, /history\.replaceState/);
-  assert.match(hook, /navigationVersion/);
-  assert.match(hook, /window\.location\.href === previousUrl/);
-  assert.match(hook, /postLocationState\(false\)/);
+  assert.match(background, /tradePageEventRouter\.handleHistoryStateUpdated/);
+  assert.match(background, /tradePageEventRouter\.handleFetchCompleted/);
   assert.match(contentScript, /createTradePageTitleSyncGuard/);
   assert.match(contentScript, /activeQueryId/);
+  assert.doesNotMatch(contentScript, /window\.fetch\s*=/);
+  assert.doesNotMatch(contentScript, /history\.pushState\s*=/);
+  assert.doesNotMatch(contentScript, /history\.replaceState\s*=/);
 });
 
 async function read(path) {

@@ -15,6 +15,7 @@ export function extractVisibleListings(root = document) {
         ?? row.id
         ?? row.querySelector("[data-id]")?.getAttribute("data-id")
         ?? null,
+      itemName: extractItemName(row),
       rawAmount: price.amount,
       rawCurrency: price.currency,
       indexedAt: extractIndexedAt(row),
@@ -22,6 +23,28 @@ export function extractVisibleListings(root = document) {
       position: index + 1
     };
   });
+}
+
+function extractItemName(row) {
+  const directName = cleanText(row.getAttribute?.("data-item-name"));
+  if (directName) {
+    return directName;
+  }
+
+  const selectors = [
+    ".item-popup__header-line",
+    ".item-name",
+    "[data-field='item-name']",
+    "[data-item-name]"
+  ];
+  for (const selector of selectors) {
+    const node = row.querySelector(selector);
+    const name = cleanText(node?.getAttribute?.("data-item-name") ?? node?.textContent);
+    if (name) {
+      return name;
+    }
+  }
+  return null;
 }
 
 export function extractVisibleListingIds(root = document) {

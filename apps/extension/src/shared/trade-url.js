@@ -2,6 +2,17 @@ export function isPoe2TradeSearchUrl(value) {
   return Boolean(parseTradeSearchUrl(value));
 }
 
+export function isPoe2TradePageUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:"
+      && isPathOfExileHost(url.hostname)
+      && (url.pathname === "/trade2" || url.pathname.startsWith("/trade2/"));
+  } catch {
+    return false;
+  }
+}
+
 export function extractTradeSearchQueryId(value) {
   return parseTradeSearchUrl(value)?.queryId ?? null;
 }
