@@ -65,6 +65,34 @@ test("resolveTradePageTitleDirective uses the matching watch name when the globa
   assert.deepEqual(directive, { enabled: true, title: "High ES boots" });
 });
 
+test("resolveTradePageTitleDirective applies a watch saved on another language site", () => {
+  const directive = resolveTradePageTitleDirective({
+    settings: { useWatchNameOnTradeSite: true },
+    watches: [{
+      name: "High ES boots",
+      sourceUrl: "https://jp.pathofexile.com/trade2/search/poe2/Standard/abc"
+    }],
+    sourceUrl: WATCH_URL,
+    activeQueryId: "abc"
+  });
+
+  assert.deepEqual(directive, { enabled: true, title: "High ES boots" });
+});
+
+test("resolveTradePageTitleDirective prefers the watch saved on the current language site", () => {
+  const directive = resolveTradePageTitleDirective({
+    settings: { useWatchNameOnTradeSite: true },
+    watches: [
+      { name: "JP boots", sourceUrl: "https://jp.pathofexile.com/trade2/search/poe2/Standard/abc" },
+      { name: "WWW boots", sourceUrl: WATCH_URL }
+    ],
+    sourceUrl: WATCH_URL,
+    activeQueryId: "abc"
+  });
+
+  assert.deepEqual(directive, { enabled: true, title: "WWW boots" });
+});
+
 test("resolveTradePageTitleDirective leaves unregistered trade pages unchanged", () => {
   const directive = resolveTradePageTitleDirective({
     settings: { useWatchNameOnTradeSite: true },

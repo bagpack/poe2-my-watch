@@ -1,5 +1,5 @@
 import { normalizeWatchSourceUrl } from "./watch-key.js";
-import { extractTradeFetchQueryId, extractTradeSearchQueryId } from "./trade-url.js";
+import { extractTradeFetchQueryId, extractTradeSearchQueryId, isPoe2TradeSearchUrl } from "./trade-url.js";
 
 export { extractTradeSearchQueryId } from "./trade-url.js";
 
@@ -35,7 +35,8 @@ export function resolveTradePageTitleDirective({ settings, watches, sourceUrl, a
     return DISABLED_DIRECTIVE;
   }
 
-  const watch = watches.find((candidate) => watchMatchesUrl(candidate, normalizedSourceUrl));
+  const watch = watches.find((candidate) => normalizedWatchUrl(candidate) === normalizedSourceUrl)
+    ?? watches.find((candidate) => isSameSearchOnAnotherSite(normalizedWatchUrl(candidate), normalizedSourceUrl));
   const title = sanitizeTitle(watch?.name);
   return title ? { enabled: true, title } : DISABLED_DIRECTIVE;
 }
@@ -109,9 +110,17 @@ export function createTradePageTitleController(page) {
   }
 }
 
-function watchMatchesUrl(watch, normalizedSourceUrl) {
-  const watchUrl = safelyNormalizeUrl(watch?.normalizedSearchKey ?? watch?.sourceUrl);
-  return watchUrl === normalizedSourceUrl;
+function normalizedWatchUrl(watch) {
+  return safelyNormalizeUrl(watch?.normalizedSearchKey ?? watch?.sourceUrl);
+}
+
+function isSameSearchOnAnotherSite(watchUrl, pageUrl) {
+  if (!isPoe2TradeSearchUrl(watchUrl)) {
+    return false;
+  }
+  const watch = new URL(watchUrl);
+  const page = new URL(pageUrl);
+  return watch.pathname === page.pathname && watch.search === page.search;
 }
 
 function safelyNormalizeUrl(sourceUrl) {
