@@ -52,7 +52,7 @@ Each saved search can optionally collect price snapshots, helping you see how it
 4. Open the extension from the browser toolbar.
 5. Edit the watch name to give the search a useful name. Press Enter or move focus away to save it.
 6. Matching trade tabs use watch names by default. Turn **Use watch names on trade tabs** off in the popup or dashboard if you prefer the official page titles.
-7. Select **Trade search** whenever you want to reopen the original link.
+7. Select **Trade search** whenever you want to reopen the original link. In the popup, you can also double-click a watch name in the list.
 
 Open **Dashboard** to see all saved watches, review their search conditions, and use optional price history in a larger view.
 

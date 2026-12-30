@@ -32,17 +32,6 @@ export function isPoe2TradeFetchUrl(value, baseUrl = undefined) {
   }
 }
 
-export function extractTradeFetchQueryId(value, baseUrl = undefined) {
-  if (!isPoe2TradeFetchUrl(value, baseUrl)) {
-    return null;
-  }
-  try {
-    return new URL(value, baseUrl).searchParams.get("query");
-  } catch {
-    return null;
-  }
-}
-
 function parseTradeSearchUrl(value) {
   try {
     const url = new URL(value);

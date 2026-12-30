@@ -147,8 +147,11 @@ function renderWatchList() {
       <strong>${escapeHtml(watch.name)}</strong>
       <span>${escapeHtml(watch.league)} / ${formatDisplayPrice({ amount: latest?.medianPrice, snapshot: latest, displayCurrency })}</span>
     `;
-    selectButton.addEventListener("click", () => {
+    selectButton.addEventListener("click", (event) => {
       selectWatch(watch.id);
+      if (event.detail === 2) {
+        chrome.tabs.create({ url: watch.sourceUrl }).catch(showError);
+      }
     });
     row.append(selectButton);
     list.append(row);

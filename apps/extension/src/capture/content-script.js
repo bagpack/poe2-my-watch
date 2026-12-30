@@ -69,12 +69,6 @@
     return tradeUrlHelpers?.isPoe2TradeFetchUrl(value, baseUrl) === true;
   }
 
-  function matchesPageQuery(fetchUrl, pageUrl) {
-    const queryId = tradeUrlHelpers?.extractTradeSearchQueryId(pageUrl);
-    if (!queryId) return false;
-    return tradeUrlHelpers.extractTradeFetchQueryId(fetchUrl, pageUrl) === queryId;
-  }
-
   async function readVisibleListings() {
     const extractor = await extractorPromise;
     const listings = extractor.extractVisibleListings(document);
@@ -86,10 +80,7 @@
 
   function handleTradeFetchCompleted(payload) {
     rememberTradeFetchCompletion(payload);
-    if (
-      isPoe2TradeSearchUrl(window.location.href)
-      && matchesPageQuery(payload?.url, window.location.href)
-    ) {
+    if (isPoe2TradeSearchUrl(window.location.href)) {
       syncTradePageTitle().catch(logTradePageTitleError);
     }
   }
