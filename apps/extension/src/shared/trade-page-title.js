@@ -1,5 +1,5 @@
 import { normalizeWatchSourceUrl } from "./watch-key.js";
-import { extractTradeFetchQueryId, extractTradeSearchQueryId, isPoe2TradeSearchUrl } from "./trade-url.js";
+import { extractTradeSearchQueryId, isPoe2TradeFetchUrl, isPoe2TradeSearchUrl } from "./trade-url.js";
 
 export { extractTradeSearchQueryId } from "./trade-url.js";
 
@@ -61,9 +61,10 @@ export function resolveConfirmedTradeSearchQueryId({ sourceUrl, responses, navig
   if (!queryId) {
     return null;
   }
+  // The page URL and the fetch request encode the same search differently, so their IDs cannot be compared.
   const confirmed = responses.some((payload) => (
     payload?.navigationVersion === navigationVersion
-      && extractTradeFetchQueryId(payload?.url, sourceUrl) === queryId
+      && isPoe2TradeFetchUrl(payload?.url, sourceUrl)
   ));
   return confirmed ? queryId : null;
 }

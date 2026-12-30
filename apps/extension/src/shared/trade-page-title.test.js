@@ -176,6 +176,14 @@ test("resolveConfirmedTradeSearchQueryId accepts only a response from the curren
   }), null);
 });
 
+test("resolveConfirmedTradeSearchQueryId accepts a fetch that encodes the search differently from the page URL", () => {
+  assert.equal(resolveConfirmedTradeSearchQueryId({
+    sourceUrl: WATCH_URL,
+    responses: [{ url: "/api/trade2/fetch/items?query=server-encoded&realm=poe2", navigationVersion: 0 }],
+    navigationVersion: 0
+  }), "abc");
+});
+
 test("resolveConfirmedTradeSearchQueryId rejects pages without a query ID", () => {
   assert.equal(resolveConfirmedTradeSearchQueryId({
     sourceUrl: "https://www.pathofexile.com/trade2/search/poe2/Standard",
