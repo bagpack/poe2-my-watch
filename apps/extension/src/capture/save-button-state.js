@@ -24,6 +24,8 @@
   function fallbackContentText(key, values = {}) {
     const staticText = {
       noPricedListings: "Wait for priced listings",
+      rateLoading: "Loading rates…",
+      rateUnavailable: "Rates unavailable",
       reloadPage: "Reload page",
       saveWatch: "Save watch",
       watchSaved: "Watch saved; no price snapshot.",

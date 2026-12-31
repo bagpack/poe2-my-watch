@@ -11,7 +11,7 @@
   ],
   "host_permissions": [
     "https://*.pathofexile.com/*",
-    "https://poe2scout.com/api/*"
+    "https://api.poe2scout.com/poe2/*"
   ],
   "background": {
     "service_worker": "src/background/background.js",
@@ -48,6 +48,7 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "src/capture/currency-rate-tooltip.js",
         "src/capture/extractor.js",
         "src/capture/title-observer.js",
         "src/shared/trade-page-title.js",

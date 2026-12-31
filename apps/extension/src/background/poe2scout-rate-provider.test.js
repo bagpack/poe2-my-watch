@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildPoe2ScoutConversionSnapshot,
-  fetchPoe2ScoutConversionSnapshot
+  fetchPoe2ScoutConversionSnapshot,
+  fetchPoe2ScoutCurrencyRates
 } from "./poe2scout-rate-provider.js";
 
 test("buildPoe2ScoutConversionSnapshot converts reference currencies into exalted rates", () => {
@@ -125,3 +126,45 @@ test("fetchPoe2ScoutConversionSnapshot aborts stalled requests at the deadline",
 function response(data) {
   return { ok: true, json: async () => data };
 }
+
+test("fetchPoe2ScoutCurrencyRates returns every priced currency", async () => {
+  const requestedUrls = [];
+  const rates = await fetchPoe2ScoutCurrencyRates({
+    league: "Runes of Aldur",
+    logger: null,
+    fetchImpl: async (url) => {
+      requestedUrls.push(url);
+      return response(url.endsWith("/ExchangeSnapshot") ? { Epoch: 1783900800 } : {
+        Items: [
+          { ApiId: "exalted", Text: "Exalted Orb", CurrentPrice: 1 },
+          { ApiId: "chaos", Text: "Chaos Orb", CurrentPrice: 68 },
+          { ApiId: "divine", Text: "Divine Orb", CurrentPrice: 555 },
+          { ApiId: "regal", Text: "Regal Orb", CurrentPrice: 0.9, IconUrl: "https://web.poecdn.com/regal.png" },
+          { ApiId: "vaal", Text: "Vaal Orb", CurrentPrice: 3, IconUrl: "https://example.com/vaal.png" },
+          { ApiId: "mirror", Text: "Mirror of Kalandra", CurrentPrice: null }
+        ]
+      });
+    }
+  });
+
+  assert.equal(requestedUrls.every((url) => (
+    url.startsWith("https://api.poe2scout.com/poe2/Leagues/Runes%20of%20Aldur/")
+  )), true);
+  assert.equal(rates.sourceEpoch, 1783900800);
+  assert.deepEqual(Object.keys(rates.currencies), ["exalted", "chaos", "divine", "regal", "vaal"]);
+  assert.deepEqual(rates.currencies.regal, {
+    name: "Regal Orb",
+    iconUrl: "https://web.poecdn.com/regal.png",
+    rate: 0.9
+  });
+  assert.equal(rates.currencies.vaal.iconUrl, null);
+});
+
+test("fetchPoe2ScoutCurrencyRates returns null when a reference rate is missing or the request fails", async () => {
+  const incomplete = async (url) => response(
+    url.endsWith("/ExchangeSnapshot") ? { Epoch: 1783900800 } : { Items: [{ ApiId: "exalted", CurrentPrice: 1 }] }
+  );
+  for (const fetchImpl of [incomplete, async () => ({ ok: false, status: 404 })]) {
+    assert.equal(await fetchPoe2ScoutCurrencyRates({ league: "Standard", logger: null, fetchImpl }), null);
+  }
+});

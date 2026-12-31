@@ -175,6 +175,26 @@
   "priceHistory": {
     "message": "価格分布推移"
   },
+  "rateEach": {
+    "message": "1個"
+  },
+  "rateListing": {
+    "message": "この出品（$count$個）",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "rateLoading": {
+    "message": "レートを取得中…"
+  },
+  "rateMissing": {
+    "message": "レート情報なし"
+  },
+  "rateSource": {
+    "message": "POE2 Scout・$time$時点",
+    "placeholders": { "time": { "content": "$1" } }
+  },
+  "rateUnavailable": {
+    "message": "レートを取得できませんでした"
+  },
   "rawPrice": {
     "message": "表示価格"
   },

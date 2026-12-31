@@ -21,6 +21,7 @@ Each saved search can optionally collect price snapshots, helping you see how it
 - Optionally show your watch names as the browser tab titles on matching official trade pages. This is on by default and can be turned off globally.
 - Optionally compare recent median prices, listing counts, and price distributions.
 - Optionally view prices in Auto, Exalted, Divine, Chaos, or Mirror for each watch.
+- Hover over a currency image in trade results to see its current exchange rate and the listing price in Exalted, Divine, and Chaos.
 - Use the extension in English or Japanese based on your browser language.
 
 ## Screenshots
@@ -74,7 +75,7 @@ Prices remain available when automatic currency conversion cannot be used. The e
 
 - Watches and snapshots are stored locally in the extension.
 - Official-site credentials such as `POESESSID` are not stored or sent.
-- Currency conversion uses only the league name with POE2 Scout; your watch data is not uploaded.
+- Currency conversion and exchange rates use only the league name with POE2 Scout; your watch data is not uploaded.
 - Removing the extension may also remove its saved watches and history.
 
 ## Troubleshooting

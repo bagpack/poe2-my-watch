@@ -8,7 +8,10 @@
   const tradeUrlPromise = import(chrome.runtime.getURL("src/shared/trade-url.js"));
   const titleObserverPromise = import(chrome.runtime.getURL("src/capture/title-observer.js"));
   const tradePageTitlePromise = import(chrome.runtime.getURL("src/shared/trade-page-title.js"));
+  const currencyRateTooltipPromise = import(chrome.runtime.getURL("src/capture/currency-rate-tooltip.js"));
   const { describeSaveError, fallbackContentText } = globalThis.Poe2WatchSaveButtonState;
+  let readCachedCurrencyRates = null;
+  let stopCurrencyRateTooltip = null;
   let tradePageTitleController = null;
   let tradePageTitleSyncGuard = null;
   let readConfirmedTradeSearchQueryId = null;
@@ -38,6 +41,9 @@
       button = createSaveButton();
       document.body.append(button);
     }
+    startCurrencyRateTooltip().catch((error) => {
+      console.warn("PoE2 My Watch: currency rate tooltip failed to load.", error);
+    });
     if (!tradePageTitleSetupPromise) {
       const setupVersion = ++tradePageTitleSetupVersion;
       tradePageTitleSetupPromise = setupTradePageTitle(setupVersion).catch((error) => {
@@ -58,7 +64,33 @@
     completedTradeFetchKeys.clear();
     button?.remove();
     button = null;
+    stopCurrencyRateTooltip?.();
+    stopCurrencyRateTooltip = null;
     resetTradePageTitle();
+  }
+
+  async function startCurrencyRateTooltip() {
+    const { createCurrencyRateReader, createCurrencyRateTooltip } = await currencyRateTooltipPromise;
+    if (stopCurrencyRateTooltip || !isPoe2TradeSearchUrl(window.location.href)) return;
+    readCachedCurrencyRates ??= createCurrencyRateReader({ readRates: readCurrencyRates });
+    stopCurrencyRateTooltip = createCurrencyRateTooltip({
+      document,
+      readRates: readCachedCurrencyRates,
+      readLeague: () => tradeUrlHelpers.extractTradeLeague(window.location.href),
+      text: contentText,
+      describeError: (error) => contentText(
+        describeSaveError(error).key === "reloadPage" ? "reloadPage" : "rateUnavailable"
+      )
+    });
+  }
+
+  async function readCurrencyRates() {
+    const response = await sendRuntimeMessage({
+      type: "readCurrencyRates",
+      payload: { sourceUrl: window.location.href }
+    });
+    if (!response?.ok) throw new Error(response?.error ?? "read_currency_rates_failed");
+    return response.data;
   }
 
   function isPoe2TradeSearchUrl(value) {
@@ -341,6 +373,8 @@
 
   function contentText(key, values = {}) {
     const placeholders = {
+      rateListing: ["count"],
+      rateSource: ["time"],
       saveFailed: ["message"],
       saved: ["priced", "total"]
     };

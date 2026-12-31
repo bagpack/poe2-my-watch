@@ -1,6 +1,9 @@
 import "./indexed-db-store.js";
 import { handleExtensionMessage } from "./message-router.js";
-import { fetchPoe2ScoutConversionSnapshot } from "./poe2scout-rate-provider.js";
+import {
+  fetchPoe2ScoutConversionSnapshot,
+  fetchPoe2ScoutCurrencyRates
+} from "./poe2scout-rate-provider.js";
 import { createTradePageEventRouter } from "./trade-page-events.js";
 
 const tradePageEventRouter = createTradePageEventRouter({
@@ -26,6 +29,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleExtensionMessage(message, {
     store: globalThis.Poe2WatchStore,
     conversionSnapshotProvider: fetchPoe2ScoutConversionSnapshot,
+    currencyRatesProvider: fetchPoe2ScoutCurrencyRates,
     openPopup: () => chrome.action.openPopup(),
     notifyTradePageTitleChanged,
     readTradePageEvents: (sourceUrl) => tradePageEventRouter.readState(sender.tab?.id, sourceUrl)

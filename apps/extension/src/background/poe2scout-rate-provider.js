@@ -1,4 +1,4 @@
-const POE2SCOUT_API_BASE = "https://poe2scout.com/api";
+const POE2SCOUT_API_BASE = "https://api.poe2scout.com";
 const POE2_REALM = "poe2";
 const REFERENCE_CURRENCIES = ["exalted", "chaos", "divine"];
 
@@ -15,11 +15,12 @@ export async function fetchPoe2ScoutConversionSnapshot({
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const leagueUrl = createLeagueUrl(league);
   try {
     const [exchangeSnapshot, referenceCurrencies, mirrorCurrency] = await Promise.all([
-      fetchJson(`${POE2SCOUT_API_BASE}/${POE2_REALM}/Leagues/${encodeURIComponent(league)}/ExchangeSnapshot`, fetchImpl, controller.signal),
-      fetchJson(`${POE2SCOUT_API_BASE}/${POE2_REALM}/Leagues/${encodeURIComponent(league)}/ReferenceCurrencies`, fetchImpl, controller.signal),
-      fetchOptionalMirror(`${POE2SCOUT_API_BASE}/${POE2_REALM}/Leagues/${encodeURIComponent(league)}/Currencies/mirror`, fetchImpl, controller.signal, logger)
+      fetchJson(`${leagueUrl}/ExchangeSnapshot`, fetchImpl, controller.signal),
+      fetchJson(`${leagueUrl}/ReferenceCurrencies`, fetchImpl, controller.signal),
+      fetchOptionalMirror(`${leagueUrl}/Currencies/mirror`, fetchImpl, controller.signal, logger)
     ]);
     return buildPoe2ScoutConversionSnapshot({
       league,
@@ -34,6 +35,54 @@ export async function fetchPoe2ScoutConversionSnapshot({
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function fetchPoe2ScoutCurrencyRates({
+  league,
+  fetchImpl = fetch,
+  logger = console,
+  timeoutMs = 5000
+}) {
+  if (!league) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const leagueUrl = createLeagueUrl(league);
+  try {
+    const [exchangeSnapshot, currencyPage] = await Promise.all([
+      fetchJson(`${leagueUrl}/ExchangeSnapshot`, fetchImpl, controller.signal),
+      fetchJson(`${leagueUrl}/Currencies/ByCategory?Category=currency&ReferenceCurrency=exalted&PerPage=100`, fetchImpl, controller.signal)
+    ]);
+    return buildPoe2ScoutCurrencyRates({ exchangeSnapshot, currencyPage });
+  } catch (error) {
+    logger?.warn?.("PoE2 My Watch: POE2 Scout currency rates failed.", error);
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function buildPoe2ScoutCurrencyRates({ exchangeSnapshot, currencyPage }) {
+  const currencies = {};
+  for (const item of currencyPage?.Items ?? []) {
+    const apiId = normalizeCurrencyId(item?.ApiId);
+    if (!apiId || !isPositiveFinite(item.CurrentPrice)) {
+      continue;
+    }
+    currencies[apiId] = {
+      name: String(item.Text ?? apiId),
+      iconUrl: normalizeIconUrl(item.IconUrl),
+      rate: item.CurrentPrice
+    };
+  }
+
+  const complete = REFERENCE_CURRENCIES.every((currency) => currencies[currency]);
+  if (!complete || !isPositiveFinite(exchangeSnapshot?.Epoch)) {
+    return null;
+  }
+  return { sourceEpoch: exchangeSnapshot.Epoch, currencies };
 }
 
 export function buildPoe2ScoutConversionSnapshot({
@@ -78,6 +127,19 @@ export function buildPoe2ScoutConversionSnapshot({
     baseCurrencyText: exchangeSnapshot.BaseCurrencyText,
     rates
   };
+}
+
+function createLeagueUrl(league) {
+  return `${POE2SCOUT_API_BASE}/${POE2_REALM}/Leagues/${encodeURIComponent(league)}`;
+}
+
+function normalizeIconUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "web.poecdn.com" ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 async function fetchJson(url, fetchImpl, signal) {

@@ -10,6 +10,13 @@ export async function handleExtensionMessage(message, services) {
     return { ok: true, data: result };
   }
 
+  if (message.type === "readCurrencyRates") {
+    const data = await services.currencyRatesProvider({
+      league: extractTradeLeague(message.payload?.sourceUrl)
+    });
+    return { ok: true, data };
+  }
+
   const store = resolveStore(services);
   if (message.type === "saveWatchSnapshot") {
     const payload = await enrichSnapshotPayload(message.payload, services);

@@ -15,6 +15,7 @@ test("Chrome entry points follow responsibility-based directories", async () => 
     ["src/capture/save-button-state.js", "src/capture/content-script.js"]
   ]);
   assert.deepEqual(manifest.web_accessible_resources[0].resources, [
+    "src/capture/currency-rate-tooltip.js",
     "src/capture/extractor.js",
     "src/capture/title-observer.js",
     "src/shared/trade-page-title.js",
