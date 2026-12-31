@@ -54,6 +54,7 @@ jobs:
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           artifact="dist/poe2-my-watch-${RELEASE_TAG}.zip"

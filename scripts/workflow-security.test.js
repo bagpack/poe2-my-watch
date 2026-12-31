@@ -18,3 +18,11 @@ test("CI workflow pins every third-party action", async () => {
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /uses:\s+[^\s]+@(?![0-9a-f]{40}\b)[^\s]+/);
 });
+
+test("release job tells gh which repository to use without a checkout", async () => {
+  const workflow = await readFile(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+  const releaseJob = workflow.slice(workflow.indexOf("\n  release:"));
+
+  assert.doesNotMatch(releaseJob, /actions\/checkout@/);
+  assert.match(releaseJob, /GH_REPO: \$\{\{ github\.repository \}\}/);
+});
