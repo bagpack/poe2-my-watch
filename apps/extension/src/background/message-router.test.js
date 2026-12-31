@@ -352,3 +352,19 @@ test("handleExtensionMessage rejects unknown messages", async () => {
 function pricedListing() {
   return { rawAmount: 10, rawCurrency: "exalted" };
 }
+
+test("handleExtensionMessage reads currency rates for the league in the trade URL", async () => {
+  const leagues = [];
+  const result = await handleExtensionMessage({
+    type: "readCurrencyRates",
+    payload: { sourceUrl: "https://www.pathofexile.com/trade2/search/poe2/Fate%20of%20the%20Vaal/abc" }
+  }, {
+    currencyRatesProvider: async ({ league }) => {
+      leagues.push(league);
+      return { sourceEpoch: 1, currencies: {} };
+    }
+  });
+
+  assert.deepEqual(leagues, ["Fate of the Vaal"]);
+  assert.deepEqual(result, { ok: true, data: { sourceEpoch: 1, currencies: {} } });
+});

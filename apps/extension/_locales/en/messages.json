@@ -175,6 +175,26 @@
   "priceHistory": {
     "message": "Price distribution history"
   },
+  "rateEach": {
+    "message": "Each"
+  },
+  "rateListing": {
+    "message": "This listing (×$count$)",
+    "placeholders": { "count": { "content": "$1" } }
+  },
+  "rateLoading": {
+    "message": "Loading rates…"
+  },
+  "rateMissing": {
+    "message": "No rate available"
+  },
+  "rateSource": {
+    "message": "POE2 Scout, as of $time$",
+    "placeholders": { "time": { "content": "$1" } }
+  },
+  "rateUnavailable": {
+    "message": "Could not load rates"
+  },
   "rawPrice": {
     "message": "Listed price"
   },
